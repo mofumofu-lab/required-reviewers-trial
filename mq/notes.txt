@@ -1,1 +1,2 @@
 merge queue の試験用のメモ。
+試験1: merge queue で1本をマージする。
