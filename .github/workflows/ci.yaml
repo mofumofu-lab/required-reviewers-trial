@@ -1,1 +1,120 @@
-v1
+name: CI
+
+# merge queue の試験用。本番の ci.yaml のトリガー・concurrency・ジョブの if・ci-ok の構造だけをまねた最小のワークフローである。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [mq-trial]
+  merge_group:
+    types: [checks_requested]
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/mq-trial' }}
+
+jobs:
+  lint:
+    if: ${{ github.event_name != 'schedule' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      LINT_REPORTER: ${{ github.event_name == 'pull_request' && 'github-pr-review' || 'github-annotations' }}
+    steps:
+      - name: Show context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          echo "event=$EVENT_NAME ref=$REF sha=$SHA"
+          echo "LINT_REPORTER=$LINT_REPORTER"
+
+  readscope:
+    if: ${{ github.event_name != 'schedule' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Read PR body
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "PR #$PR_NUMBER の本文の長さ"
+          gh pr view "$PR_NUMBER" --json body --jq '.body | length'
+      - name: Skip outside pull requests
+        if: ${{ github.event_name != 'pull_request' }}
+        run: echo "PR の出来事でないので、本文と突き合わせない"
+
+  test:
+    if: ${{ github.event_name != 'schedule' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check list
+        run: sh mq/check-list.sh mq/list.txt
+
+  vuln:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "vuln の代わり"
+
+  secret:
+    if: ${{ github.event_name != 'schedule' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve range
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          MG_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          echo "merge_group base_ref=$MG_BASE_REF base_sha=$MG_BASE_SHA head_ref=$MG_HEAD_REF head_sha=$MG_HEAD_SHA"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            range="${PUSH_BEFORE}..${SHA}"
+          else
+            range="origin/mq-trial..${SHA}"
+          fi
+          echo "range=$range"
+          git log --oneline "$range"
+
+  ci-ok:
+    name: ${{ github.event.pull_request.draft && 'ci-draft' || 'ci-ok' }}
+    if: ${{ always() && github.event_name != 'schedule' }}
+    needs: [lint, readscope, test, vuln, secret]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: ${{ github.event.pull_request.draft }}
+        run: echo "Draft なので確認していない"
+      - if: ${{ !github.event.pull_request.draft && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')) }}
+        run: exit 1
