@@ -1,1 +1,2 @@
 merge queue の試験用のメモ。
+試験3: Draft の PR。
