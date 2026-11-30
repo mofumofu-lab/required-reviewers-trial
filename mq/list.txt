@@ -1,6 +1,7 @@
 item-01
 item-02
 item-03
+dup-line
 item-04
 item-05
 item-06
