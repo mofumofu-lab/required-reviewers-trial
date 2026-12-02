@@ -1,0 +1,13 @@
+# 検証5: 必須のチェックと同じ名前の ci-ok を付ける
+name: try-ci-ok
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  ci-ok:
+    name: ci-ok
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
