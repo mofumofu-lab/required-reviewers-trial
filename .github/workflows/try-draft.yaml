@@ -1,0 +1,22 @@
+# 検証5: Dependabot が開いた・push した PR を、GITHUB_TOKEN で Draft に戻せるか
+name: try-draft
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  draft:
+    if: ${{ github.actor == 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          echo "event draft=$DRAFT action=${{ github.event.action }}"
+          gh pr ready --undo "$PR"
+          gh pr view "$PR" --json isDraft

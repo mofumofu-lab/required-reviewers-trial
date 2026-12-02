@@ -1,0 +1,13 @@
+# 検証5: Draft の Dependabot の PR でも走る条件
+name: try-ci
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: ${{ !github.event.pull_request.draft || startsWith(github.head_ref, 'dependabot/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "draft=${{ github.event.pull_request.draft }} action=${{ github.event.action }} actor=${{ github.actor }}"
