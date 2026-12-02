@@ -11,3 +11,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "draft=${{ github.event.pull_request.draft }} action=${{ github.event.action }} actor=${{ github.actor }}"
+# 検証5: Draft の間の rebase を起こすための変更
