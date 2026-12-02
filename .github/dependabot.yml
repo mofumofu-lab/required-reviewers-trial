@@ -1,7 +1,0 @@
-# 検証5: Dependabot の PR を GITHUB_TOKEN で Draft と Ready に切り替えられるか(kamal_webapi の dependabot-verify の事前確認)
-version: 2
-updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "daily"
